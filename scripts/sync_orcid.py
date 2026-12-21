@@ -28,29 +28,22 @@ for w in works:
     if doi(w): keys.add(doi(w))
     if keys & seen: continue
     seen.update(keys); selected.append(w)
-    if len(selected)==10: break
-if len(selected)<10: raise RuntimeError('ORCID returned fewer than ten distinct works; preserving existing page')
+if not selected: raise RuntimeError('ORCID returned fewer than ten distinct works; preserving existing page')
 p=pathlib.Path('index.html'); original=p.read_text()
 pattern=r'<!-- ORCID:START -->[\s\S]*?<!-- ORCID:END -->'
 old=re.search(pattern,original).group()
 cards=re.findall(r'<a href="[^"]+"><picture>.*?</picture></a>',old,re.S)
-heading=next((c for c in cards if 'publicacoes-v2' in c),'')
-existing={re.search(r'href="https://doi.org/([^"]+)"',c).group(1).lower():c for c in cards if re.search(r'href="https://doi.org/([^"]+)"',c)}
-out=[heading] if heading else []
-assets=pathlib.Path('orcid-cards'); assets.mkdir(exist_ok=True)
+existing={re.search(r'href="https://doi.org/([^"]+)"',c).group(1).lower():c for c in cards if 'raw.githubusercontent.com' in c and re.search(r'href="https://doi.org/([^"]+)"',c)}
+out=['<h2>Artigos científicos</h2>']
+icons={'marine':'<path d="M3 10Q7 5 11 10T19 10T27 10M3 17Q7 12 11 17T19 17T27 17M3 24Q7 19 11 24T19 24T27 24"/>','scorpion':'<path d="M9 15L4 10M9 17L3 20M12 13L8 7M12 19L8 25M17 13L21 8M17 19L21 24M20 16Q29 15 27 7Q26 3 22 5M8 15L5 12L2 13M8 18L5 21L2 20"/><ellipse cx="14" cy="16" rx="6" ry="4"/>','leaf':'<path d="M5 25Q2 6 26 4Q29 25 5 25ZM5 25L22 8M12 18L10 11M17 13L24 15"/>'}
 for w in selected:
-    d=doi(w); t=title(w); year=date(w)[0]; journal=val(w,'journal-title') or {'book-chapter':'Capítulo de livro','journal-article':'Artigo científico'}.get(w.get('type'),'Publicação')
+    d=doi(w); t=html.unescape(re.sub(r'<[^>]+>','',title(w))); year=date(w)[0]; journal=val(w,'journal-title') or {'book-chapter':'Capítulo de livro','journal-article':'Artigo científico'}.get(w.get('type'),'Publicação')
     if d in existing:
         out.append(existing[d]); continue
-    code=str(w['put-code']); url='https://doi.org/'+d if d else 'https://orcid.org/'+ORCID
-    for mobile in (False,True):
-        width=760 if mobile else 1200; fs=27 if mobile else 32; x=112 if mobile else 130
-        lines=textwrap.wrap(t,width=43 if mobile else 65,break_long_words=False)
-        height=110+len(lines)*(fs+8)+42
-        texts=''.join(f'<text x="{x}" y="{83+i*(fs+8)}" font-family="Georgia,serif" font-size="{fs}" font-weight="bold" fill="#214d36">{escape(line)}</text>' for i,line in enumerate(lines))
-        meta=escape(str(year or '')+' · '+journal)
-        svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="100%" height="100%" rx="14" fill="#c6dfb9"/><circle cx="57" cy="60" r="34" fill="#a8cda1"/><g stroke="#214d36" stroke-width="3" fill="none"><path d="M40 43H56L73 43V73H56L40 73ZM56 43V73M45 51H51M61 51H68M45 58H51M61 58H68"/></g><text x="{x}" y="42" font-family="Georgia,serif" font-size="22" fill="#214d36">{meta}</text>{texts}<text x="{x}" y="{height-24}" font-family="Georgia,serif" font-size="18" fill="#214d36">{escape("DOI: "+d if d else "Ver no ORCID")}</text></svg>'
-        (assets/(code+('-mobile' if mobile else '')+'.svg')).write_text(svg)
-    out.append(f'<a href="{html.escape(url,quote=True)}"><picture><source media="(max-width: 767px)" srcset="orcid-cards/{code}-mobile.svg"><img src="orcid-cards/{code}.svg" width="100%" alt="{html.escape(t,quote=True)}"></picture></a>')
-new='<!-- ORCID:START -->\n<p>\n'+'<br>\n'.join(out)+'\n</p>\n<!-- ORCID:END -->'
+    url='https://doi.org/'+d if d else 'https://orcid.org/'+ORCID
+    key=(t+' '+journal).lower()
+    kind='marine' if re.search(r'marine|holothur|sea cucumber|dendrochirot|thyonidium|ocean|echinoderm|benthic|coast',key) else 'scorpion' if re.search(r'scorpion|buthid|tityus|ananteris|arachnid|intraguild|blae058',key+' '+d) else 'leaf'
+    icon='<svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+icons[kind]+'</g></svg>'
+    out.append(f'<a class="orcid-row" href="{html.escape(url,quote=True)}"><span class="orcid-meta"><span class="orcid-icon">{icon}</span>{year or ""} · {html.escape(journal)}<span class="orcid-arrow" aria-hidden="true">↗</span></span><strong class="orcid-title">{html.escape(t)}</strong><span class="orcid-doi"><b>{"DOI" if d else "ORCID"}</b> {html.escape(d)}</span></a>')
+new='<!-- ORCID:START -->\n'+'\n'.join(out)+'\n<!-- ORCID:END -->'
 p.write_text(original[:re.search(pattern,original).start()]+new+original[re.search(pattern,original).end():])
