@@ -9,17 +9,36 @@ on:
       - 'scripts/sync_orcid.py'
 permissions:
   contents: write
+concurrency:
+  group: orcid-sync
+  cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python scripts/sync_orcid.py
-      - run: |
+      - name: Sincronizar com proteção contra alterações simultâneas
+        shell: bash
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html
-          git diff --cached --quiet || (git commit -m "Atualizar publicações ORCID" && git push)
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            python scripts/sync_orcid.py
+            git add index.html
+            if git diff --cached --quiet; then
+              exit 0
+            fi
+            git commit -m "Atualizar publicações ORCID"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1
