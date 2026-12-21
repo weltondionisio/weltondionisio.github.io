@@ -39,10 +39,8 @@ for w in selected:
     url='https://doi.org/'+d if d else 'https://orcid.org/'+ORCID
     key=(t+' '+journal).lower()
     kind='marine' if re.search(r'marine|holothur|sea cucumber|dendrochirot|thyonidium|ocean|echinoderm|benthic|coast',key) else 'scorpion' if re.search(r'scorpion|escorpi|buthid|tityus|ananteris|arachnid|intraguild|blae058',key+' '+d) else 'leaf'
+    if kind=='scorpion': kind='leaf'
     icon='<svg viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+icons[kind]+'</g></svg>'
-    if kind=='scorpion':
-        kind='scorpion-icon'
-        icon='<span class="orcid-scorpion-art" aria-hidden="true"></span>'
     out.append(f'<a class="orcid-row" href="{html.escape(url,quote=True)}"><span class="orcid-meta"><span class="orcid-icon {kind}">{icon}</span>{year or ""} · {html.escape(journal)}<span class="orcid-arrow" aria-hidden="true">↗</span></span><strong class="orcid-title">{html.escape(t)}</strong><span class="orcid-doi"><b>{"DOI" if d else "ORCID"}</b> {html.escape(d)}</span></a>')
 new='<!-- ORCID:START -->\n'+'\n'.join(out)+'\n<!-- ORCID:END -->'
 p.write_text(original[:re.search(pattern,original).start()]+new+original[re.search(pattern,original).end():])
