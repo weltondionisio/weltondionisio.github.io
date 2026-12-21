@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - '.github/workflows/orcid.yml'
+      - 'scripts/sync_orcid.py'
 permissions:
   contents: write
 jobs:
@@ -20,5 +21,5 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html orcid-cards
+          git add index.html
           git diff --cached --quiet || (git commit -m "Atualizar publicações ORCID" && git push)
