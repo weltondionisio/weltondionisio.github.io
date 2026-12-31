@@ -1,0 +1,32 @@
+name: Atualizar mídia e redes sociais
+on:
+  schedule:
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: media-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Sincronizar fontes autorizadas
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          LINKEDIN_FEED_URL: ${{ secrets.LINKEDIN_FEED_URL }}
+          LATTES_FEED_URL: ${{ secrets.LATTES_FEED_URL }}
+        run: |
+          python scripts/sync_media.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add media.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Atualizar mídia e redes sociais"
+          git pull --rebase origin main
+          git push origin HEAD:main
